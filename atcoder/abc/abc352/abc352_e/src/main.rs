@@ -71,56 +71,70 @@ fn main() {
     let n: usize = tokens.next();
     let m: usize = tokens.next();
 
-    let mut ca = Vec::new();
+    let mut e = Vec::new();
 
     for _ in 0..m {
         let k: usize = tokens.next();
         let c: u64 = tokens.next();
-        let a: BTreeSet<usize> = tokens.collect(k);
+        let mut a: Vec<usize> = tokens.collect(k);
 
-        ca.push((c, a));
+        a.sort();
+
+        for ai in a.iter().skip(1) {
+            e.push((c, a[0], *ai));
+        }
     }
 
-    ca.sort_by_key(|x| x.0);
-    debug!(ca);
+    debug!(e);
 
-    let mut set = BTreeSet::new();
+    let mut map = BTreeMap::new();
     let mut score = 0;
+    let mut cnt = 0;
 
-    for cai in ca.iter() {
-        if cai.1.is_disjoint(&set) {
+    for ei in e.iter() {
+        let ei1 = map.contains_key(&ei.1);
+        let ei2 = map.contains_key(&ei.2);
+        if !ei1 && !ei2 {
+            map.insert(ei.1, ei.1.min());
+            map.insert(ei.2, ei.1);
+            score += ei.0;
+            cnt += 1;
+        }
+        else if ei1 {
+            map.insert(ei.2, ei.1);
+            score += ei.0;
+            cnt += 1;
+        }
+        else if ei2 {
+            map.insert(ei.1, ei.2);
+            score += ei.0;
+            cnt += 1;
         }
         else {
-            let diff: BTreeSet<usize> = cai.1.difference(&set).copied().collect();
-            score += cai.0 * (diff.len() as u64);
+            let mut root1 = ei.1;
+            let mut pos = ei.1;
+            while let Some(&npos) = map.get(&pos) {
+                pos = npos;
+                root1 = root1.min(npos);
+            }
+            let mut root2 = ei.2;
+            let mut pos = ei.2;
+            while let Some(&npos) = map.get(&pos) {
+                pos = npos;
+                root2 = root2.min(npos);
+            }
 
-            for di in diff.iter() {
-                set.insert(*di);
+            if root1 != root2 {
+                map.insert(root2.max(root1), root2.min(root1));
+                score += ei.0;
+                cnt += 1;
             }
         }
     }
 
-    for cai in ca.iter() {
-        if cai.1.is_disjoint(&set) {
-            score += cai.0 * (cai.1.len() as u64 - 1);
+    debug!(map);
 
-            for di in cai.1.iter() {
-                set.insert(*di);
-            }
-        }
-        else {
-            let diff: BTreeSet<usize> = cai.1.difference(&set).copied().collect();
-            score += cai.0 * (diff.len() as u64);
-
-            for di in diff.iter() {
-                set.insert(*di);
-            }
-        }
-    }
-
-    debug!(set);
-
-    if set.len() < n {
+    if cnt < n - 1 {
         println!("-1");
     }
     else {
